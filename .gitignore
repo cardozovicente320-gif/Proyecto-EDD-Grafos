@@ -1,0 +1,13 @@
+# Ejecutables y archivos objeto compilados
+*.exe
+*.out
+*.o
+*.obj
+
+# Mantener la carpeta bin pero ignorar los ejecutables dentro
+bin/*
+!bin/.gitkeep
+
+# Carpetas de editores
+.vscode/
+.idea/
