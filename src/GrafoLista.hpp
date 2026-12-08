@@ -249,8 +249,253 @@ public:
     size_t obtenerCantidadVertices() const { return numVertices; }
 
     // [Aquí se añadirán los algoritmos de recorrido, Dijkstra y utilidades en el Commit 6]
-};
+     int obtenerGradoSalida(const T& dato) const {
+        int idx = buscarIndice(dato);
+        if (idx == -1) return -1;
 
-} // namespace edd
+        int grado = 0;
+        Arista* actual = listaVertices[idx].cabezaAdyacencia;
+        while (actual) {
+            grado++;
+            actual = actual->siguiente;
+        }
+        return grado;
+    }
 
-#endif // GRAFO_LISTA_HPP
+    // Grado de entrada
+    int obtenerGradoEntrada(const T& dato) const {
+        int idx = buscarIndice(dato);
+        if (idx == -1) return -1;
+
+        int grado = 0;
+        for (size_t i = 0; i < numVertices; ++i) {
+            Arista* actual = listaVertices[i].cabezaAdyacencia;
+            while (actual) {
+                if (actual->destinoIdx == static_cast<size_t>(idx)) grado++;
+                actual = actual->siguiente;
+            }
+        }
+        return grado;
+    }
+
+    // Recorrido en Anchura (BFS)
+    void imprimirBFS(const T& inicio) const {
+        int idxInicio = buscarIndice(inicio);
+        if (idxInicio == -1 || numVertices == 0) {
+            std::cout << "[Aviso] Vertice inicial no encontrado.\n";
+            return;
+        }
+
+        bool* visitado = new (std::nothrow) bool[numVertices]();
+        if (!visitado) return;
+
+        Cola<size_t> cola;
+        visitado[idxInicio] = true;
+        cola.encolar(static_cast<size_t>(idxInicio));
+
+        std::cout << "BFS (Lista): ";
+        size_t actual;
+        while (cola.obtenerFrente(actual)) {
+            cola.desencolar();
+            std::cout << listaVertices[actual].dato << " ";
+
+            Arista* vecino = listaVertices[actual].cabezaAdyacencia;
+            while (vecino) {
+                if (!visitado[vecino->destinoIdx]) {
+                    visitado[vecino->destinoIdx] = true;
+                    cola.encolar(vecino->destinoIdx);
+                }
+                vecino = vecino->siguiente;
+            }
+        }
+        std::cout << "\n";
+        delete[] visitado;
+    }
+
+    // Recorrido en Profundidad (DFS Iterativo)
+    void imprimirDFS(const T& inicio) const {
+        int idxInicio = buscarIndice(inicio);
+        if (idxInicio == -1 || numVertices == 0) {
+            std::cout << "[Aviso] Vertice inicial no encontrado.\n";
+            return;
+        }
+
+        bool* visitado = new (std::nothrow) bool[numVertices]();
+        if (!visitado) return;
+
+        Pila<size_t> pila;
+        pila.apilar(static_cast<size_t>(idxInicio));
+
+        std::cout << "DFS (Lista): ";
+        size_t actual;
+        while (pila.obtenerTope(actual)) {
+            pila.desapilar();
+            if (!visitado[actual]) {
+                visitado[actual] = true;
+                std::cout << listaVertices[actual].dato << " ";
+
+                Arista* vecino = listaVertices[actual].cabezaAdyacencia;
+                while (vecino) {
+                    if (!visitado[vecino->destinoIdx]) {
+                        pila.apilar(vecino->destinoIdx);
+                    }
+                    vecino = vecino->siguiente;
+                }
+            }
+        }
+        std::cout << "\n";
+        delete[] visitado;
+    }
+
+    // Camino más corto (Dijkstra con prevención de overflow)
+    double caminoMasCorto(const T& origen, const T& destino, bool imprimirRuta = true) const {
+        int u = buscarIndice(origen);
+        int v = buscarIndice(destino);
+        if (u == -1 || v == -1) return -1.0;
+
+        double* dist = new (std::nothrow) double[numVertices];
+        int* padre = new (std::nothrow) int[numVertices];
+        bool* visitado = new (std::nothrow) bool[numVertices]();
+
+        if (!dist || !padre || !visitado) {
+            delete[] dist;
+            delete[] padre;
+            delete[] visitado;
+            return -1.0;
+        }
+
+        for (size_t i = 0; i < numVertices; ++i) {
+            dist[i] = INF;
+            padre[i] = -1;
+        }
+        dist[u] = 0.0;
+
+        for (size_t count = 0; count < numVertices; ++count) {
+            int minIdx = -1;
+            double minVal = INF;
+
+            for (size_t i = 0; i < numVertices; ++i) {
+                if (!visitado[i] && dist[i] < minVal) {
+                    minVal = dist[i];
+                    minIdx = static_cast<int>(i);
+                }
+            }
+
+            if (minIdx == -1 || minIdx == v) break;
+            visitado[minIdx] = true;
+
+            Arista* vecino = listaVertices[minIdx].cabezaAdyacencia;
+            while (vecino) {
+                size_t j = vecino->destinoIdx;
+                if (!visitado[j] && dist[minIdx] != INF && vecino->peso < INF - dist[minIdx]) {
+                    double nuevaDist = dist[minIdx] + vecino->peso;
+                    if (nuevaDist < dist[j]) {
+                        dist[j] = nuevaDist;
+                        padre[j] = minIdx;
+                    }
+                }
+                vecino = vecino->siguiente;
+            }
+        }
+
+        double resultado = (dist[v] == INF) ? -1.0 : dist[v];
+
+        if (imprimirRuta) {
+            if (resultado < 0) {
+                std::cout << "No existe camino entre " << origen << " y " << destino << ".\n";
+            } else {
+                Pila<int> ruta;
+                for (int curr = v; curr != -1; curr = padre[curr]) {
+                    ruta.apilar(curr);
+                }
+                std::cout << "Ruta mas corta (" << resultado << "): ";
+                int paso;
+                while (ruta.obtenerTope(paso)) {
+                    ruta.desapilar();
+                    std::cout << listaVertices[paso].dato << (ruta.estaVacia() ? "" : " -> ");
+                }
+                std::cout << "\n";
+            }
+        }
+
+        delete[] dist;
+        delete[] padre;
+        delete[] visitado;
+        return resultado;
+    }
+
+    // Detección de ciclos (soporta grafos dirigidos y no dirigidos)
+    bool tieneCiclos() const {
+        if (numVertices == 0) return false;
+
+        int* estado = new (std::nothrow) int[numVertices](); // 0: no visitado, 1: visitando, 2: visitado
+        int* padre = new (std::nothrow) int[numVertices];
+        if (!estado || !padre) {
+            delete[] estado;
+            delete[] padre;
+            return false;
+        }
+        for (size_t i = 0; i < numVertices; ++i) padre[i] = -1;
+
+        for (size_t inicio = 0; inicio < numVertices; ++inicio) {
+            if (estado[inicio] != 0) continue;
+
+            Pila<size_t> pila;
+            pila.apilar(inicio);
+
+            size_t u;
+            while (pila.obtenerTope(u)) {
+                if (estado[u] == 0) {
+                    estado[u] = 1;
+                    Arista* vecino = listaVertices[u].cabezaAdyacencia;
+                    while (vecino) {
+                        size_t v = vecino->destinoIdx;
+                        if (esDirigido) {
+                            if (estado[v] == 1) {
+                                delete[] estado;
+                                delete[] padre;
+                                return true;
+                            }
+                            if (estado[v] == 0) pila.apilar(v);
+                        } else {
+                            if (estado[v] == 0) {
+                                padre[v] = static_cast<int>(u);
+                                pila.apilar(v);
+                            } else if (static_cast<int>(v) != padre[u]) {
+                                delete[] estado;
+                                delete[] padre;
+                                return true;
+                            }
+                        }
+                        vecino = vecino->siguiente;
+                    }
+                } else {
+                    estado[u] = 2;
+                    pila.desapilar();
+                }
+            }
+        }
+
+        delete[] estado;
+        delete[] padre;
+        return false;
+    }
+
+    void mostrarLista() const {
+        std::cout << "\n--- Lista de Adyacencia ---\n";
+        for (size_t i = 0; i < numVertices; ++i) {
+            std::cout << "[" << listaVertices[i].dato << "] -> ";
+            Arista* actual = listaVertices[i].cabezaAdyacencia;
+            while (actual) {
+                std::cout << "(" << listaVertices[actual->destinoIdx].dato
+                          << ", peso: " << actual->peso << ") -> ";
+                actual = actual->siguiente;
+            }
+            std::cout << "NULL\n";
+        }
+    }   
+
+}; // namespace edd
+
+#endif; // GRAFO_LISTA_HPP 
+}
